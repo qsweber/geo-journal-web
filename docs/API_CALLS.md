@@ -6,13 +6,9 @@ This guide explains how to make authenticated API calls from your Next.js fronte
 
 ### 1. Environment Configuration
 
-Add your API URL to your `.env.local` file:
-
-```bash
-NEXT_PUBLIC_API_URL=https://0deoyki5fg.execute-api.us-west-2.amazonaws.com/dev
-```
-
-See `.env.local.example` for the complete configuration template.
+No API URL is needed: the client always calls its own origin at `/api/v0/...`. CloudFront proxies
+`/api/*` to the geo-journal API in deployed environments, and `npm run dev` proxies it to the dev
+site (see `next.config.js` and the README's API section).
 
 ### 2. How It Works
 

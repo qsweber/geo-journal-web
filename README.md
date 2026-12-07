@@ -1,4 +1,8 @@
-# Website Template
+# Geo Journal Web
+
+![CI](https://github.com/qsweber/geo-journal-web/actions/workflows/production.yml/badge.svg)
+
+Prod: https://geojournal.quinnweber.com/ (dev: https://geojournal-dev.quinnweber.com/)
 
 A personal website template built with [Next.js](https://nextjs.org/) and configured for static site generation.
 
@@ -20,7 +24,7 @@ backend, not by this repo - see [docs/COGNITO_SETUP.md](./docs/COGNITO_SETUP.md)
 ### Quick Start for Authentication
 
 1. Get the user pool ID and client ID for your environment from `cdk/config/dev.json` or
-   `cdk/config/production.json` in this repo (or from geo-journal's CDK stack outputs).
+   `cdk/config/prod.json` in this repo (or from geo-journal's CDK stack outputs).
 2. Set environment variables in `.env.local`:
    ```
    NEXT_PUBLIC_COGNITO_REGION=us-west-2
@@ -54,21 +58,48 @@ Your app is ready to be deployed!
 Starts the Next.js production server locally.\
 Note: For static hosting, deploy the contents of the `out` folder instead.
 
+## API
+
+The site calls the [geo-journal](https://github.com/qsweber/geo-journal) API at `/api/v0/...` on
+its own origin. The CloudFront distribution sends `/api/*` to the API's execute-api endpoint,
+uncached, with a CloudFront Function that strips the `/api` prefix (the API serves `/v0/...`). The
+endpoint's hostname is `apiHostname` in `cdk/config/*.json` (the geo-journal stack's `ApiURL`
+output, without `https://` and `/v0`); update it there if the API is ever replaced. The `/api/*`
+behaviour uses a cache policy that keys on (and so forwards) the `Authorization` header with a
+default TTL of 0, since CloudFront drops `Authorization` on GET requests otherwise.
+
+The API has no CORS configuration, so the browser must always call it on the page's own origin.
+For local development, `npm run dev` proxies `/api/*` to the dev site
+(`https://geojournal-dev.quinnweber.com/api/*`; see `next.config.js`), so no setup is needed.
+
 ## Deployment
 
 This site is configured for static export. After running `npm run build`, the static files will be in the `out` directory.
 
-AWS CDK (`cdk/`) manages the S3+CloudFront infrastructure for the deployment. To work with it locally:
+AWS CDK (`cdk/`) manages the S3 + CloudFront + Route 53 infrastructure. The site is built into the
+`geo-journal-web-{dev,prod}-site` bucket and served by CloudFront at the hostname in
+`cdk/config/*.json` (`siteDomain`). To work with it locally:
 
 ```bash
 cd cdk
 npm install
-npx cdk diff geo-journal-web-dev        # or geo-journal-web-production
+npx cdk diff geo-journal-web-dev        # or geo-journal-web-prod
 npx cdk deploy geo-journal-web-dev
 ```
 
-CI (`.github/workflows/ci.yml`) runs `cdk deploy`, then syncs the built `out/` directory to S3 and
-invalidates the CloudFront distribution.
+CI (`.github/workflows/ci.yml`) is a reusable workflow that lints, runs `cdk deploy`, builds the
+site, syncs `out/` to S3, invalidates CloudFront, and then checks the live site and the API
+(through the site's `/api/*`) respond.
+
+- Pull requests to `main` deploy `geo-journal-web-dev` and show a CDK diff for prod.
+- Pushes to `main` deploy `geo-journal-web-prod` and cut a GitHub release.
+- Deploys to one environment never overlap: each workflow is in a `deploy-dev` / `deploy-prod`
+  concurrency group with `cancel-in-progress: false`.
+
+No AWS secrets are needed: workflows assume the `github-actions-deploy` IAM role via GitHub OIDC
+(defined in [qsweber/infrastructure](https://github.com/qsweber/infrastructure)). The `dev` and
+`prod` GitHub environments are used for the deploy job. `GH_PACKAGES_TOKEN` is still needed to
+install `@qsweber/auth-kit` from GitHub Packages.
 
 ## Learn More
 

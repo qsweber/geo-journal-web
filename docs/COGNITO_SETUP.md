@@ -18,7 +18,7 @@ by this repo. This repo only _consumes_ the resulting pool ID and client ID.
 ### 2. Get Cognito Configuration Values
 
 The current values for each environment are checked into `cdk/config/dev.json` and
-`cdk/config/production.json` in this repo (`userPoolId`, `userPoolClientId`), kept in sync with
+`cdk/config/prod.json` in this repo (`userPoolId`, `userPoolClientId`), kept in sync with
 geo-journal's CDK stack outputs. If geo-journal's Cognito setup ever changes (e.g. the pool is
 recreated), update those two values here to match.
 

@@ -5,14 +5,17 @@ import { useAuth } from "@qsweber/auth-kit";
 import { ApiClient } from "./client";
 
 /**
- * Hook to get an authenticated API client, or null if NEXT_PUBLIC_API_URL is not configured.
+ * Hook to get an authenticated API client.
+ *
+ * The client always calls its own origin (paths start with /api/v0). The site's CloudFront
+ * distribution proxies /api/* to the geo-journal API, and `npm run dev` proxies it to the dev
+ * site (next.config.js).
  */
-export const useApiClient = (): ApiClient | null => {
+export const useApiClient = (): ApiClient => {
   const { getIdToken } = useAuth();
 
-  return useMemo(() => {
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL;
-    if (!baseUrl) return null;
-    return new ApiClient({ baseUrl, getIdToken });
-  }, [getIdToken]);
+  return useMemo(
+    () => new ApiClient({ baseUrl: "", getIdToken }),
+    [getIdToken],
+  );
 };

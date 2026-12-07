@@ -4,29 +4,38 @@ on:
   push:
     branches: [main]
 
+permissions:
+  id-token: write
+  contents: read
+
+# Deploys to one environment must never overlap: cancelling one halfway can leave the stack stuck.
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
 jobs:
   ci:
     uses: ./.github/workflows/ci.yml
     with:
-      stack: production
-      environment: production
+      stack: prod
+      environment: prod
       run-deploy: true
     secrets:
-      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
       GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
 
   release:
     runs-on: ubuntu-latest
     needs: [ci]
+    permissions:
+      contents: write # create the GitHub release
     steps:
-      - uses: actions/checkout@v2
-      - uses: actions/setup-node@v3
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
-          name: build-production
+          name: build-prod
       - name: get-npm-version
         id: package-version
         run: |
