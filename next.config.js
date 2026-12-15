@@ -32,7 +32,7 @@ module.exports = (phase) => {
   // In production, CloudFront proxies /api/* to the API. The dev server does the same against
   // the dev site, so the browser calls its own origin either way and the API needs no CORS.
   // Rewrites can't be combined with a static export, so the dev server skips the export, and it
-  // skips the trailing-slash redirect, which would turn /api/v1/images into /api/v1/images/.
+  // skips the trailing-slash redirect, which would turn /api/v1/photos into /api/v1/photos/.
   if (phase === PHASE_DEVELOPMENT_SERVER) {
     delete nextConfig.output;
     nextConfig.skipTrailingSlashRedirect = true;

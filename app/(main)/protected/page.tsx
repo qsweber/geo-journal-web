@@ -78,7 +78,7 @@ export default function ProtectedPage() {
     setApiResponse(null);
 
     try {
-      const response = await apiClient.getImages();
+      const response = await apiClient.listPhotos();
       setApiResponse(JSON.stringify(response, null, 2));
     } catch (error) {
       setApiError(error instanceof Error ? error.message : "Unknown error");

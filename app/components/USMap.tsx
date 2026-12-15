@@ -8,15 +8,11 @@ import bbox from "@turf/bbox";
 import { useMapState, type VisitedLocation } from "./MapStateContext";
 import { useAuth } from "@qsweber/auth-kit";
 import { useApiClient } from "../../lib/api/useApiClient";
+import type { Photo } from "../../lib/api/client";
 
-function toApiImageLocation(img: {
-  latitude: string;
-  longitude: string;
-  name: string;
-  presigned_url: string;
-}): VisitedLocation | null {
-  const lat = Number.parseFloat(img.latitude);
-  const lng = Number.parseFloat(img.longitude);
+function toPhotoLocation(photo: Photo): VisitedLocation | null {
+  const lat = photo.latitude;
+  const lng = photo.longitude;
 
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
     return null;
@@ -29,8 +25,8 @@ function toApiImageLocation(img: {
   return {
     lat,
     lng,
-    filename: img.name,
-    dataUrl: img.presigned_url,
+    filename: photo.name,
+    dataUrl: photo.url,
   };
 }
 
@@ -173,7 +169,7 @@ export function USMap() {
     };
   }, []);
 
-  // Fetch the user's images from the API whenever they become authenticated
+  // Fetch the user's photos from the API whenever they become authenticated
   useEffect(() => {
     if (!isAuthenticated) {
       setVisitedLocations([]);
@@ -181,15 +177,15 @@ export function USMap() {
     }
 
     apiClient
-      .getImages()
-      .then(({ images }) => {
-        const locations = images
-          .map(toApiImageLocation)
+      .listPhotos()
+      .then(({ photos }) => {
+        const locations = photos
+          .map(toPhotoLocation)
           .filter((location): location is VisitedLocation => location !== null);
         setVisitedLocations(locations);
       })
       .catch((err) => {
-        console.error("Failed to load images from API:", err);
+        console.error("Failed to load photos from API:", err);
       });
   }, [isAuthenticated, apiClient, setVisitedLocations]);
 
@@ -437,18 +433,20 @@ export function USMap() {
               if (coords) {
                 console.log(`Extracted GPS for ${file.name}:`, coords);
 
-                // Upload to S3 via API presign flow when authenticated.
+                // Create the photo and upload its file to S3 when authenticated. The map
+                // shows the local file right away, so this doesn't wait for the photo to be
+                // ready.
                 if (isAuthenticated) {
                   try {
-                    const takenAt = Math.floor(
-                      (file.lastModified || Date.now()) / 1000,
-                    ).toString();
+                    const takenAt = new Date(
+                      file.lastModified || Date.now(),
+                    ).toISOString();
 
-                    await apiClient.uploadImage(
+                    await apiClient.uploadPhoto(
                       {
                         name: file.name,
-                        latitude: coords.lat.toString(),
-                        longitude: coords.lng.toString(),
+                        latitude: coords.lat,
+                        longitude: coords.lng,
                         taken_at: takenAt,
                       },
                       file,
