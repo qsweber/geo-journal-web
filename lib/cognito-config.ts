@@ -12,8 +12,8 @@ const pools = {
   },
 };
 
-// cognitoConfig returns the pool for a stage. CI builds each stage with NEXT_PUBLIC_STAGE set;
-// anything else (local development, the smoke tests) uses dev.
+// cognitoConfig returns the pool for a stage. Builds must set NEXT_PUBLIC_STAGE to "dev" or
+// "prod" (next.config.js enforces it); the dev server and unit tests, which may not, use dev.
 export function cognitoConfig(stage: string | undefined) {
   return stage === "prod" ? pools.prod : pools.dev;
 }

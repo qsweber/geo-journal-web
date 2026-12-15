@@ -14,8 +14,9 @@ accounts, including passkey sign-in.
 ## Authentication
 
 The Cognito user pool and app client are created by the geo-journal stacks, not here. Their IDs
-for each stage are in `lib/cognito-config.ts`; CI builds each stage with `NEXT_PUBLIC_STAGE` set
-to `dev` or `prod`, and anything else (local development, tests) uses the dev pool. If a pool is
+for each stage are in `lib/cognito-config.ts`, picked by `NEXT_PUBLIC_STAGE`. `next build` fails
+unless it's `dev` or `prod`, so a prod build can't fall back to the dev pool; CI sets it for each
+stage. The dev server and unit tests don't need it, and use the dev pool. If a pool is
 ever replaced, update its IDs there (geo-journal's `CognitoUserPoolId` and
 `CognitoUserPoolClientId` outputs).
 
@@ -38,10 +39,11 @@ For local development, `npm run dev` proxies `/api/*` to the dev site
 ## Available Scripts
 
 - `npm run dev`: run the app in development mode at http://localhost:3000
-- `npm run build`: build and export the static site to `out/`
+- `NEXT_PUBLIC_STAGE=dev npm run build`: build and export the static site to `out/` (with the dev
+  user pool; `next build` requires `NEXT_PUBLIC_STAGE`)
 - `npm run lint`: run ESLint (with Prettier) across the project
 - `npm test`: run the unit tests (Vitest, `{app,lib}/**/*.test.{ts,tsx}`)
-- `npm run test:smoke`: run the Playwright smoke tests against `out/` (run `npm run build` first)
+- `npm run test:smoke`: run the Playwright smoke tests against `out/` (build first)
 
 ## Deployment
 
