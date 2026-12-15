@@ -1,5 +1,5 @@
 {
-  "name": "personal-site",
+  "name": "geo-journal-web",
   "version": "0.1.0",
   "private": true,
   "dependencies": {
@@ -17,6 +17,7 @@
     "react-map-gl": "^8.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@types/node": "^22.5.0",
     "@types/piexifjs": "^1.0.0",
     "@types/react": "^18.2.22",
@@ -28,13 +29,16 @@
     "eslint-plugin-prettier": "^5.0.0",
     "eslint-plugin-react": "^7.33.2",
     "prettier": "3.3.3",
-    "typescript": "^5.3.0"
+    "serve": "^14.2.8",
+    "typescript": "^5.3.0",
+    "vitest": "^5.1.2"
   },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "build:with-config": "./scripts/build-with-config.sh",
+    "lint": "eslint . --ext .ts,.tsx",
     "start": "next start",
-    "test": "echo \"No tests configured\" && exit 0"
+    "test": "vitest run",
+    "test:smoke": "playwright test"
   }
 }

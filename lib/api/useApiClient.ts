@@ -4,15 +4,18 @@ import { useMemo } from "react";
 import { useAuth } from "@qsweber/auth-kit";
 import { ApiClient } from "./client";
 
+// The API is served on the site's own origin: CloudFront sends /api/* to it, and in local
+// development next.config.js proxies /api/* to the dev site.
+const API_BASE_URL = "/api/v1";
+
 /**
- * Hook to get an authenticated API client, or null if NEXT_PUBLIC_API_URL is not configured.
+ * Hook to get an API client that sends the signed-in user's ID token.
  */
-export const useApiClient = (): ApiClient | null => {
+export const useApiClient = (): ApiClient => {
   const { getIdToken } = useAuth();
 
-  return useMemo(() => {
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL;
-    if (!baseUrl) return null;
-    return new ApiClient({ baseUrl, getIdToken });
-  }, [getIdToken]);
+  return useMemo(
+    () => new ApiClient({ baseUrl: API_BASE_URL, getIdToken }),
+    [getIdToken],
+  );
 };

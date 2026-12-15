@@ -73,16 +73,12 @@ export default function ProtectedPage() {
   const [isLoadingApi, setIsLoadingApi] = useState(false);
 
   const callApi = async () => {
-    if (!apiClient) {
-      setApiError("API client is not configured (NEXT_PUBLIC_API_URL missing)");
-      return;
-    }
     setIsLoadingApi(true);
     setApiError(null);
     setApiResponse(null);
 
     try {
-      const response = await apiClient.get("/foo");
+      const response = await apiClient.getImages();
       setApiResponse(JSON.stringify(response, null, 2));
     } catch (error) {
       setApiError(error instanceof Error ? error.message : "Unknown error");
