@@ -175,7 +175,7 @@ export function USMap() {
 
   // Fetch the user's images from the API whenever they become authenticated
   useEffect(() => {
-    if (!isAuthenticated || !apiClient) {
+    if (!isAuthenticated) {
       setVisitedLocations([]);
       return;
     }
@@ -438,7 +438,7 @@ export function USMap() {
                 console.log(`Extracted GPS for ${file.name}:`, coords);
 
                 // Upload to S3 via API presign flow when authenticated.
-                if (isAuthenticated && apiClient) {
+                if (isAuthenticated) {
                   try {
                     const takenAt = Math.floor(
                       (file.lastModified || Date.now()) / 1000,

@@ -146,8 +146,8 @@ export class ApiClient {
   // --- Typed domain methods ---
 
   /** Health check — no authentication required. */
-  async getStatus(): Promise<{ text: string }> {
-    const url = `${this.baseUrl}/api/v0/status`;
+  async ping(): Promise<{ text: string; timestamp: string }> {
+    const url = `${this.baseUrl}/ping`;
     const response = await fetch(url, { method: "GET" });
     if (!response.ok) {
       throw new Error(
@@ -159,7 +159,7 @@ export class ApiClient {
 
   /** Returns all images uploaded by the authenticated user. */
   async getImages(): Promise<ImagesResponse> {
-    return this.get<ImagesResponse>("/api/v0/images");
+    return this.get<ImagesResponse>("/images");
   }
 
   /**
@@ -168,7 +168,7 @@ export class ApiClient {
    * appending all fields from `response.data` before the `file` field.
    */
   async presign(req: PresignRequest): Promise<PresignResponse> {
-    return this.request<PresignResponse>("/api/v0/presign", {
+    return this.request<PresignResponse>("/presign", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({

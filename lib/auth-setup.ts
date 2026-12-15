@@ -1,7 +1,7 @@
 import { configureAuth } from "@qsweber/auth-kit";
+import { cognitoConfig } from "./cognito-config";
 
 configureAuth({
-  userPoolId: process.env.NEXT_PUBLIC_COGNITO_USER_POOL_ID ?? "",
-  userPoolClientId: process.env.NEXT_PUBLIC_COGNITO_CLIENT_ID ?? "",
-  region: process.env.NEXT_PUBLIC_COGNITO_REGION,
+  ...cognitoConfig(process.env.NEXT_PUBLIC_STAGE),
+  region: "us-west-2",
 });
