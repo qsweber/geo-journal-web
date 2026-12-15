@@ -9,41 +9,48 @@ export interface ApiClientConfig {
 
 // --- Domain types ---
 
-export interface Image {
+export type PhotoStatus = "pending" | "ready";
+
+export interface Photo {
+  id: string;
   name: string;
-  latitude: string;
-  longitude: string;
+  latitude: number;
+  longitude: number;
+  /** When the photo was taken, RFC 3339 in UTC. */
   taken_at: string;
-  presigned_url: string;
+  /** When the photo was created through the API, RFC 3339 in UTC. */
+  created_at: string;
+  /** "pending" until the photo's file has been uploaded, then "ready". */
+  status: PhotoStatus;
+  /** Ready photos only: a presigned download URL, valid for an hour. */
+  url?: string;
 }
 
-export interface ImagesResponse {
-  images: Image[];
+export interface PhotosResponse {
+  photos: Photo[];
 }
 
-export interface PresignRequest {
+export interface CreatePhotoRequest {
   name: string;
-  latitude: string;
-  longitude: string;
+  latitude: number;
+  longitude: number;
+  /** RFC 3339 timestamp, e.g. `date.toISOString()`. */
   taken_at: string;
 }
 
-export interface PresignData {
-  key: string;
-  policy: string;
-  "x-amz-algorithm": string;
-  "x-amz-credential": string;
-  "x-amz-date": string;
-  "x-amz-signature": string;
-  "x-amz-meta-name": string;
-  "x-amz-meta-latitude": string;
-  "x-amz-meta-longitude": string;
-  "x-amz-meta-taken": string;
-}
-
-export interface PresignResponse {
+export interface PhotoUpload {
+  /** POST the form here. */
   url: string;
-  data: PresignData;
+  /** Form fields to send, in any order, before the file. */
+  fields: Record<string, string>;
+  max_bytes: number;
+  /** The upload must start before this time (RFC 3339). */
+  expires_at: string;
+}
+
+export interface CreatePhotoResponse {
+  photo: Photo;
+  upload: PhotoUpload;
 }
 
 export class ApiClient {
@@ -157,47 +164,62 @@ export class ApiClient {
     return response.json();
   }
 
-  /** Returns all images uploaded by the authenticated user. */
-  async getImages(): Promise<ImagesResponse> {
-    return this.get<ImagesResponse>("/images");
+  /** Returns the user's ready photos, most recently taken first. */
+  async listPhotos(): Promise<PhotosResponse> {
+    return this.get<PhotosResponse>("/photos");
+  }
+
+  /** Returns one of the user's photos, pending or ready. */
+  async getPhoto(id: string): Promise<Photo> {
+    return this.get<Photo>(`/photos/${encodeURIComponent(id)}`);
   }
 
   /**
-   * Generates a presigned S3 POST form so the client can upload directly to S3.
-   * After calling this, POST the file to `response.url` as multipart/form-data,
-   * appending all fields from `response.data` before the `file` field.
+   * Creates a pending photo and returns a presigned S3 POST form for its file. The photo
+   * becomes ready once the file has been uploaded with `uploadFile`.
    */
-  async presign(req: PresignRequest): Promise<PresignResponse> {
-    return this.request<PresignResponse>("/presign", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        name: req.name,
-        latitude: req.latitude,
-        longitude: req.longitude,
-        taken_at: req.taken_at,
-      }).toString(),
-    });
+  async createPhoto(req: CreatePhotoRequest): Promise<CreatePhotoResponse> {
+    return this.post<CreatePhotoResponse>("/photos", req);
+  }
+
+  /** Deletes one of the user's photos. */
+  async deletePhoto(id: string): Promise<void> {
+    await this.delete<string>(`/photos/${encodeURIComponent(id)}`);
   }
 
   /**
-   * Convenience method: obtains a presigned S3 POST form and uploads the file
-   * directly to S3 in one call.
+   * Uploads a file directly to S3 with a form from `createPhoto`. S3 requires the file to be
+   * the last field.
    */
-  async uploadImage(req: PresignRequest, file: File): Promise<void> {
-    const { url, data } = await this.presign(req);
+  async uploadFile(upload: PhotoUpload, file: File): Promise<void> {
+    if (file.size > upload.max_bytes) {
+      throw new Error(
+        `${file.name} is larger than the ${upload.max_bytes}-byte upload limit`,
+      );
+    }
 
     const form = new FormData();
-    for (const [key, value] of Object.entries(data)) {
+    for (const [key, value] of Object.entries(upload.fields)) {
       form.append(key, value);
     }
-    form.append("file", file); // must be last per S3 policy
+    form.append("file", file);
 
-    const response = await fetch(url, { method: "POST", body: form });
+    const response = await fetch(upload.url, { method: "POST", body: form });
     if (!response.ok) {
       throw new Error(
         `S3 upload failed: ${response.status} ${response.statusText}`,
       );
     }
+  }
+
+  /**
+   * Convenience method: creates the photo and uploads its file in one call. Returns the photo,
+   * which stays "pending" until the API has seen the file land; poll `getPhoto` if you need it
+   * ready.
+   */
+  async uploadPhoto(req: CreatePhotoRequest, file: File): Promise<Photo> {
+    const { photo, upload } = await this.createPhoto(req);
+    await this.uploadFile(upload, file);
+    return photo;
   }
 }

@@ -122,7 +122,7 @@ export class GeoJournalWebStack extends Stack {
             pathPattern: "/api/*",
             targetOriginId: apiOriginId,
             viewerProtocolPolicy: "redirect-to-https",
-            // The API takes POST (presign) and DELETE (images) as well as GET.
+            // The API takes POST and DELETE (/v1/photos) as well as GET.
             allowedMethods: [
               "GET",
               "HEAD",
