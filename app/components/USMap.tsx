@@ -8,31 +8,8 @@ import bbox from "@turf/bbox";
 import { useMapState, type VisitedLocation } from "./MapStateContext";
 import { useAuth } from "@qsweber/auth-kit";
 import { useApiClient } from "../../lib/api/useApiClient";
-import type { Photo } from "../../lib/api/client";
 import { MAPBOX_TOKEN } from "../../lib/mapbox";
-import { usStateName } from "../../lib/location";
-
-function toPhotoLocation(photo: Photo): VisitedLocation | null {
-  const lat = photo.latitude;
-  const lng = photo.longitude;
-
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-    return null;
-  }
-
-  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-    return null;
-  }
-
-  return {
-    id: photo.id,
-    lat,
-    lng,
-    filename: photo.name,
-    dataUrl: photo.url,
-    stateName: usStateName(photo.location),
-  };
-}
+import { mergeServerPhotos } from "./visitedLocations";
 
 const ZoomOutButton = styled.button(() => ({
   padding: "12px 24px",
@@ -170,25 +147,24 @@ export function USMap() {
     };
   }, []);
 
+  // Loads the user's photos from the API, keeping uploads it doesn't list yet.
+  const loadPhotos = useCallback(async () => {
+    try {
+      const { photos } = await apiClient.listPhotos();
+      setVisitedLocations((prev) => mergeServerPhotos(prev, photos));
+    } catch (err) {
+      console.error("Failed to load photos from API:", err);
+    }
+  }, [apiClient, setVisitedLocations]);
+
   // Fetch the user's photos from the API whenever they become authenticated
   useEffect(() => {
     if (!isAuthenticated) {
       setVisitedLocations([]);
       return;
     }
-
-    apiClient
-      .listPhotos()
-      .then(({ photos }) => {
-        const locations = photos
-          .map(toPhotoLocation)
-          .filter((location): location is VisitedLocation => location !== null);
-        setVisitedLocations(locations);
-      })
-      .catch((err) => {
-        console.error("Failed to load photos from API:", err);
-      });
-  }, [isAuthenticated, apiClient, setVisitedLocations]);
+    loadPhotos();
+  }, [isAuthenticated, loadPhotos, setVisitedLocations]);
 
   // A state is visited if the API placed one of the photos in it.
   useEffect(() => {
@@ -329,22 +305,23 @@ export function USMap() {
     }
   };
 
-  // Waits for a just-uploaded photo to be ready, then records the state the API placed it in.
+  // Waits for a just-uploaded photo to be ready, then reloads the photos, which brings in the
+  // state the API placed it in.
   const updateStateWhenReady = useCallback(
     async (photoId: string) => {
       try {
         const photo = await apiClient.waitForReady(photoId);
-        const stateName = usStateName(photo.location);
-        setVisitedLocations((prev) =>
-          prev.map((location) =>
-            location.id === photoId ? { ...location, stateName } : location,
-          ),
-        );
+        if (photo.status !== "ready") {
+          console.warn(`Photo ${photoId} still isn't ready; giving up waiting`);
+          return;
+        }
       } catch (error) {
-        console.error(`Failed to get the location of photo ${photoId}:`, error);
+        console.error(`Failed to wait for photo ${photoId}:`, error);
+        return;
       }
+      await loadPhotos();
     },
-    [apiClient, setVisitedLocations],
+    [apiClient, loadPhotos],
   );
 
   const handleImageUpload = useCallback(
@@ -432,6 +409,7 @@ export function USMap() {
                 imageReader.onload = (imageEvent) => {
                   const location: VisitedLocation = {
                     id: photoId,
+                    uploading: Boolean(photoId),
                     lat: coords.lat,
                     lng: coords.lng,
                     filename: file.name,

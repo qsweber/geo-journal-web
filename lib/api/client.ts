@@ -206,17 +206,21 @@ export class ApiClient {
   }
 
   /**
-   * Polls a photo until it is ready, which usually takes a second or two after its upload, and
-   * returns it. Gives up after `attempts` tries and returns the photo as it last was.
+   * Polls a photo until it is ready and returns it. That usually takes a second or two after
+   * its upload, but if the API's first attempt fails it retries about a minute later, so this
+   * keeps polling, more slowly, for up to `timeoutMs`. Then it returns the photo as it last was.
    */
   async waitForReady(
     id: string,
-    { attempts = 15, intervalMs = 1000 } = {},
+    { timeoutMs = 180_000, intervalMs = 1000, maxIntervalMs = 5000 } = {},
   ): Promise<Photo> {
+    const deadline = Date.now() + timeoutMs;
     let photo = await this.getPhoto(id);
-    for (let i = 1; i < attempts && photo.status !== "ready"; i++) {
-      await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    let interval = intervalMs;
+    while (photo.status !== "ready" && Date.now() + interval <= deadline) {
+      await new Promise((resolve) => setTimeout(resolve, interval));
       photo = await this.getPhoto(id);
+      interval = Math.min(interval * 1.5, maxIntervalMs);
     }
     return photo;
   }
