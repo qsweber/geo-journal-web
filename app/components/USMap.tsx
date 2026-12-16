@@ -9,7 +9,8 @@ import { useMapState, type VisitedLocation } from "./MapStateContext";
 import { useAuth } from "@qsweber/auth-kit";
 import { useApiClient } from "../../lib/api/useApiClient";
 import type { Photo } from "../../lib/api/client";
-import { MAPBOX_TOKEN, reverseGeocode } from "../../lib/geocoding";
+import { MAPBOX_TOKEN } from "../../lib/mapbox";
+import { usStateName } from "../../lib/location";
 
 function toPhotoLocation(photo: Photo): VisitedLocation | null {
   const lat = photo.latitude;
@@ -24,10 +25,12 @@ function toPhotoLocation(photo: Photo): VisitedLocation | null {
   }
 
   return {
+    id: photo.id,
     lat,
     lng,
     filename: photo.name,
     dataUrl: photo.url,
+    stateName: usStateName(photo.location),
   };
 }
 
@@ -187,37 +190,15 @@ export function USMap() {
       });
   }, [isAuthenticated, apiClient, setVisitedLocations]);
 
+  // A state is visited if the API placed one of the photos in it.
   useEffect(() => {
-    let isCancelled = false;
-
-    if (visitedLocations.length === 0) {
-      setVisitedStates(new Set());
-      return;
-    }
-
-    Promise.all(
-      visitedLocations.map((location) =>
-        reverseGeocode(location.lat, location.lng),
+    setVisitedStates(
+      new Set(
+        visitedLocations
+          .map((location) => location.stateName)
+          .filter((name): name is string => Boolean(name)),
       ),
-    )
-      .then((results) => {
-        if (isCancelled) return;
-
-        const nextVisitedStates = new Set<string>();
-        for (const result of results) {
-          if (result.status === "state") {
-            nextVisitedStates.add(result.state);
-          }
-        }
-        setVisitedStates(nextVisitedStates);
-      })
-      .catch((error) => {
-        console.error("Failed to derive visited states from locations:", error);
-      });
-
-    return () => {
-      isCancelled = true;
-    };
+    );
   }, [setVisitedStates, visitedLocations]);
 
   const handleStateDoubleClick = useCallback((e: any) => {
@@ -348,6 +329,24 @@ export function USMap() {
     }
   };
 
+  // Waits for a just-uploaded photo to be ready, then records the state the API placed it in.
+  const updateStateWhenReady = useCallback(
+    async (photoId: string) => {
+      try {
+        const photo = await apiClient.waitForReady(photoId);
+        const stateName = usStateName(photo.location);
+        setVisitedLocations((prev) =>
+          prev.map((location) =>
+            location.id === photoId ? { ...location, stateName } : location,
+          ),
+        );
+      } catch (error) {
+        console.error(`Failed to get the location of photo ${photoId}:`, error);
+      }
+    },
+    [apiClient, setVisitedLocations],
+  );
+
   const handleImageUpload = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
       const files = e.currentTarget.files;
@@ -401,15 +400,16 @@ export function USMap() {
                 console.log(`Extracted GPS for ${file.name}:`, coords);
 
                 // Create the photo and upload its file to S3 when authenticated. The map
-                // shows the local file right away, so this doesn't wait for the photo to be
-                // ready.
+                // shows the local file right away, and colors its state once the API has
+                // located it.
+                let photoId: string | undefined;
                 if (isAuthenticated) {
                   try {
                     const takenAt = new Date(
                       file.lastModified || Date.now(),
                     ).toISOString();
 
-                    await apiClient.uploadPhoto(
+                    const photo = await apiClient.uploadPhoto(
                       {
                         name: file.name,
                         latitude: coords.lat,
@@ -418,6 +418,7 @@ export function USMap() {
                       },
                       file,
                     );
+                    photoId = photo.id;
                   } catch (uploadError) {
                     console.error(
                       `Failed to upload ${file.name}:`,
@@ -430,6 +431,7 @@ export function USMap() {
                 const imageReader = new FileReader();
                 imageReader.onload = (imageEvent) => {
                   const location: VisitedLocation = {
+                    id: photoId,
                     lat: coords.lat,
                     lng: coords.lng,
                     filename: file.name,
@@ -437,6 +439,9 @@ export function USMap() {
                   };
 
                   setVisitedLocations((prev) => [...prev, location]);
+                  if (photoId) {
+                    updateStateWhenReady(photoId);
+                  }
                 };
                 imageReader.readAsDataURL(file);
               } else {
@@ -457,7 +462,7 @@ export function USMap() {
         fileInputRef.current.value = "";
       }
     },
-    [apiClient, isAuthenticated, setVisitedLocations],
+    [apiClient, isAuthenticated, setVisitedLocations, updateStateWhenReady],
   );
 
   const handleAddImages = useCallback(() => {

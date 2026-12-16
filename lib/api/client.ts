@@ -11,6 +11,32 @@ export interface ApiClientConfig {
 
 export type PhotoStatus = "pending" | "ready";
 
+/**
+ * Where a photo was taken, worked out by the API from its coordinates and Natural Earth's
+ * boundaries when the photo became ready. Fields that don't apply, or have no code, are left out.
+ */
+export interface PhotoLocation {
+  /** "no_match" if the point is more than 10 km from every country, e.g. at sea or at 0,0. */
+  status: "ok" | "no_match";
+  /** AF, AN, AS, EU, NA, OC or SA. */
+  continent?: string;
+  /** ISO 3166-1 alpha-2, e.g. "US". */
+  country?: string;
+  country_name?: string;
+  /** Natural Earth's ADM0_A3 code, e.g. "USA". */
+  ne_country?: string;
+  /** ISO 3166-2, e.g. "US-OR". */
+  subdivision?: string;
+  subdivision_name?: string;
+  /** Natural Earth's adm1_code, e.g. "USA-3525". */
+  ne_subdivision?: string;
+  /** US counties only: 5-digit FIPS code, e.g. "41051". */
+  county?: string;
+  county_name?: string;
+  /** How far outside its region the point is, if it was placed in the nearest one; else 0. */
+  distance_km: number;
+}
+
 export interface Photo {
   id: string;
   name: string;
@@ -24,6 +50,11 @@ export interface Photo {
   status: PhotoStatus;
   /** Ready photos only: a presigned download URL, valid for an hour. */
   url?: string;
+  /**
+   * Ready photos only: where the photo was taken. Missing on photos uploaded before locations
+   * were stored, until the API's backfill reaches them.
+   */
+  location?: PhotoLocation;
 }
 
 export interface PhotosResponse {
@@ -172,6 +203,22 @@ export class ApiClient {
   /** Returns one of the user's photos, pending or ready. */
   async getPhoto(id: string): Promise<Photo> {
     return this.get<Photo>(`/photos/${encodeURIComponent(id)}`);
+  }
+
+  /**
+   * Polls a photo until it is ready, which usually takes a second or two after its upload, and
+   * returns it. Gives up after `attempts` tries and returns the photo as it last was.
+   */
+  async waitForReady(
+    id: string,
+    { attempts = 15, intervalMs = 1000 } = {},
+  ): Promise<Photo> {
+    let photo = await this.getPhoto(id);
+    for (let i = 1; i < attempts && photo.status !== "ready"; i++) {
+      await new Promise((resolve) => setTimeout(resolve, intervalMs));
+      photo = await this.getPhoto(id);
+    }
+    return photo;
   }
 
   /**

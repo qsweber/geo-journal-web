@@ -6,18 +6,20 @@ import { useRequireAuth } from "@qsweber/auth-kit";
 import { useApiClient } from "../../../lib/api/useApiClient";
 import type { Photo } from "../../../lib/api/client";
 import {
-  isGeocodeFailure,
-  reverseGeocode,
-  type GeocodeResult,
-} from "../../../lib/geocoding";
+  categorize,
+  locationDetail,
+  locationLabel,
+  type LocationCategory,
+} from "../../../lib/location";
 
-type Filter = "all" | "failed" | "outside_us" | "located";
+type Filter = "all" | LocationCategory;
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "All" },
   { id: "failed", label: "Failed" },
   { id: "outside_us", label: "Outside the US" },
-  { id: "located", label: "In a state" },
+  { id: "us", label: "In the US" },
+  { id: "unlocated", label: "Not located yet" },
 ];
 
 const Page = styled.div(() => ({
@@ -135,25 +137,22 @@ const Meta = styled.div(() => ({
   color: "#666",
 }));
 
-const BADGE_COLORS: Record<GeocodeResult["status"] | "loading", string[]> = {
-  state: ["#e3f4e8", "#1e6b3a"],
+const BADGE_COLORS: Record<LocationCategory, string[]> = {
+  us: ["#e3f4e8", "#1e6b3a"],
   outside_us: ["#fff4d6", "#7a5a00"],
-  not_found: ["#fde5e2", "#a12a1c"],
-  error: ["#fde5e2", "#a12a1c"],
-  loading: ["#eef0f4", "#555"],
+  failed: ["#fde5e2", "#a12a1c"],
+  unlocated: ["#eef0f4", "#555"],
 };
 
-const Badge = styled.span<{ $status: GeocodeResult["status"] | "loading" }>(
-  ({ $status }) => ({
-    alignSelf: "flex-start",
-    padding: "2px 8px",
-    borderRadius: 999,
-    fontWeight: 600,
-    fontSize: 12,
-    backgroundColor: BADGE_COLORS[$status][0],
-    color: BADGE_COLORS[$status][1],
-  }),
-);
+const Badge = styled.span<{ $status: LocationCategory }>(({ $status }) => ({
+  alignSelf: "flex-start",
+  padding: "2px 8px",
+  borderRadius: 999,
+  fontWeight: 600,
+  fontSize: 12,
+  backgroundColor: BADGE_COLORS[$status][0],
+  color: BADGE_COLORS[$status][1],
+}));
 
 const CardFooter = styled.div(() => ({
   marginTop: "auto",
@@ -169,43 +168,8 @@ const Notice = styled.div<{ $error?: boolean }>(({ $error }) => ({
   fontSize: 14,
 }));
 
-function badgeLabel(result: GeocodeResult | undefined): string {
-  switch (result?.status) {
-    case undefined:
-      return "Geocoding…";
-    case "state":
-      return result.state;
-    case "outside_us":
-      return result.region
-        ? `Outside the US: ${result.region}`
-        : "Outside the US";
-    case "not_found":
-      return "No location found";
-    case "error":
-      return "Geocoding failed";
-  }
-}
-
-function detail(result: GeocodeResult | undefined): string | null {
-  if (!result) return null;
-  if (result.status === "error") return result.message;
-  return result.place;
-}
-
-function matchesFilter(
-  filter: Filter,
-  result: GeocodeResult | undefined,
-): boolean {
-  switch (filter) {
-    case "all":
-      return true;
-    case "failed":
-      return result !== undefined && isGeocodeFailure(result);
-    case "outside_us":
-      return result?.status === "outside_us";
-    case "located":
-      return result?.status === "state";
-  }
+function matchesFilter(filter: Filter, photo: Photo): boolean {
+  return filter === "all" || categorize(photo.location) === filter;
 }
 
 function formatDate(value: string): string {
@@ -219,7 +183,6 @@ export default function PhotosPage() {
 
   const [photos, setPhotos] = useState<Photo[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [results, setResults] = useState<Record<string, GeocodeResult>>({});
   const [filter, setFilter] = useState<Filter>("all");
   const [deleting, setDeleting] = useState<Set<string>>(new Set());
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -233,13 +196,6 @@ export default function PhotosPage() {
       .then(({ photos }) => {
         if (isCancelled) return;
         setPhotos(photos);
-        // Fill in each photo's result as it arrives, rather than waiting for all of them.
-        for (const photo of photos) {
-          reverseGeocode(photo.latitude, photo.longitude).then((result) => {
-            if (isCancelled) return;
-            setResults((prev) => ({ ...prev, [photo.id]: result }));
-          });
-        }
       })
       .catch((error) => {
         if (isCancelled) return;
@@ -255,20 +211,22 @@ export default function PhotosPage() {
 
   const counts = useMemo(() => {
     const all = photos ?? [];
-    const count = (f: Filter) =>
-      all.filter((p) => matchesFilter(f, results[p.id])).length;
-    return {
+    const counts: Record<Filter, number> = {
       all: all.length,
-      failed: count("failed"),
-      outside_us: count("outside_us"),
-      located: count("located"),
-      pending: all.filter((p) => !results[p.id]).length,
+      us: 0,
+      outside_us: 0,
+      failed: 0,
+      unlocated: 0,
     };
-  }, [photos, results]);
+    for (const photo of all) {
+      counts[categorize(photo.location)]++;
+    }
+    return counts;
+  }, [photos]);
 
   const visiblePhotos = useMemo(
-    () => (photos ?? []).filter((p) => matchesFilter(filter, results[p.id])),
-    [photos, results, filter],
+    () => (photos ?? []).filter((p) => matchesFilter(filter, p)),
+    [photos, filter],
   );
 
   const deletePhotos = useCallback(
@@ -307,13 +265,13 @@ export default function PhotosPage() {
 
   const handleDeleteFailed = () => {
     const ids = (photos ?? [])
-      .filter((p) => matchesFilter("failed", results[p.id]))
+      .filter((p) => matchesFilter("failed", p))
       .map((p) => p.id);
     if (ids.length === 0) return;
     const noun = ids.length === 1 ? "photo" : "photos";
     if (
       window.confirm(
-        `Delete ${ids.length} ${noun} that failed to geocode? This can't be undone.`,
+        `Delete ${ids.length} ${noun} with no location? This can't be undone.`,
       )
     ) {
       deletePhotos(ids);
@@ -336,10 +294,10 @@ export default function PhotosPage() {
           <Title>Your photos</Title>
           {photos && (
             <Summary>
-              {counts.all} photo{counts.all === 1 ? "" : "s"} · {counts.located}{" "}
-              in a state · {counts.outside_us} outside the US · {counts.failed}{" "}
+              {counts.all} photo{counts.all === 1 ? "" : "s"} · {counts.us} in
+              the US · {counts.outside_us} outside the US · {counts.failed}{" "}
               failed
-              {counts.pending > 0 && ` · ${counts.pending} still geocoding`}
+              {counts.unlocated > 0 && ` · ${counts.unlocated} not located yet`}
             </Summary>
           )}
         </div>
@@ -353,7 +311,11 @@ export default function PhotosPage() {
       </Header>
 
       <Toolbar role="group" aria-label="Filter photos">
-        {FILTERS.map(({ id, label }) => (
+        {FILTERS.filter(
+          // Only photos from before locations were stored lack one; hide the filter once
+          // they've all been located.
+          ({ id }) => id !== "unlocated" || counts.unlocated > 0,
+        ).map(({ id, label }) => (
           <FilterButton
             key={id}
             $isActive={filter === id}
@@ -382,12 +344,11 @@ export default function PhotosPage() {
 
       <Grid>
         {visiblePhotos.map((photo) => {
-          const result = results[photo.id];
-          const failed = result !== undefined && isGeocodeFailure(result);
-          const placeDetail = detail(result);
+          const category = categorize(photo.location);
+          const placeDetail = locationDetail(photo.location);
           const isDeleting = deleting.has(photo.id);
           return (
-            <Card key={photo.id} $failed={failed}>
+            <Card key={photo.id} $failed={category === "failed"}>
               <ThumbnailLink
                 href={photo.url}
                 target="_blank"
@@ -399,8 +360,8 @@ export default function PhotosPage() {
               </ThumbnailLink>
               <CardBody>
                 <PhotoName title={photo.name}>{photo.name}</PhotoName>
-                <Badge $status={result?.status ?? "loading"}>
-                  {badgeLabel(result)}
+                <Badge $status={category}>
+                  {locationLabel(photo.location)}
                 </Badge>
                 {placeDetail && <Meta>{placeDetail}</Meta>}
                 <Meta>

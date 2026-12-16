@@ -3,10 +3,14 @@
 import React, { createContext, useContext, useState } from "react";
 
 export interface VisitedLocation {
+  /** The photo's id, once it has been uploaded. */
+  id?: string;
   lat: number;
   lng: number;
   filename: string;
   dataUrl?: string;
+  /** The US state the API placed the photo in, if any; see usStateName. */
+  stateName?: string | null;
 }
 
 interface MapStateContextType {
