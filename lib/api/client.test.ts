@@ -37,6 +37,7 @@ const created: CreatePhotoResponse = {
 describe("ApiClient", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   const client = (token: string | null = "id-token") =>
@@ -170,5 +171,37 @@ describe("ApiClient", () => {
     await expect(client().listPhotos()).rejects.toThrow(
       "API request failed: 500",
     );
+  });
+
+  it("polls a photo until it is ready", async () => {
+    vi.useFakeTimers();
+    const ready = { ...pendingPhoto, status: "ready" as const };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(pendingPhoto))
+      .mockResolvedValueOnce(jsonResponse(pendingPhoto))
+      .mockResolvedValueOnce(jsonResponse(ready));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = client().waitForReady("photo-1", { intervalMs: 500 });
+    await vi.runAllTimersAsync();
+
+    await expect(result).resolves.toEqual(ready);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[2][0]).toBe("/api/v1/photos/photo-1");
+  });
+
+  it("gives up polling after the last attempt", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(async () => jsonResponse(pendingPhoto));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = client().waitForReady("photo-1", { attempts: 3 });
+    await vi.runAllTimersAsync();
+
+    await expect(result).resolves.toEqual(pendingPhoto);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });
