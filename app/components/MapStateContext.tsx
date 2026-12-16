@@ -11,6 +11,8 @@ export interface VisitedLocation {
   dataUrl?: string;
   /** The US state the API placed the photo in, if any; see usStateName. */
   stateName?: string | null;
+  /** Uploaded, but not ready yet, so the API doesn't list it. */
+  uploading?: boolean;
 }
 
 interface MapStateContextType {

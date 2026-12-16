@@ -191,17 +191,23 @@ describe("ApiClient", () => {
     expect(fetchMock.mock.calls[2][0]).toBe("/api/v1/photos/photo-1");
   });
 
-  it("gives up polling after the last attempt", async () => {
+  it("polls more slowly over time, and gives up at the timeout", async () => {
     vi.useFakeTimers();
     const fetchMock = vi
       .fn()
       .mockImplementation(async () => jsonResponse(pendingPhoto));
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = client().waitForReady("photo-1", { attempts: 3 });
+    const result = client().waitForReady("photo-1", {
+      timeoutMs: 10_000,
+      intervalMs: 1000,
+      maxIntervalMs: 2000,
+    });
     await vi.runAllTimersAsync();
 
     await expect(result).resolves.toEqual(pendingPhoto);
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    // Polls at 0s, then after waits of 1s, 1.5s, 2s, 2s and 2s (8.5s); another 2s would pass
+    // the timeout.
+    expect(fetchMock).toHaveBeenCalledTimes(6);
   });
 });
