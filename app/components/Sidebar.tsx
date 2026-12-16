@@ -197,6 +197,9 @@ export function Sidebar() {
         ) : isAuthenticated && user ? (
           <>
             <UserEmail>{user.email}</UserEmail>
+            <Link href="/photos" passHref legacyBehavior>
+              <NavItem $isActive={pathname === "/photos"}>Photos</NavItem>
+            </Link>
             <Link href="/profile" passHref legacyBehavior>
               <NavItem $isActive={pathname === "/profile"}>Profile</NavItem>
             </Link>

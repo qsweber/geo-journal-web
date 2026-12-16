@@ -13,6 +13,7 @@ const routes = [
   "/forgot-password/",
   "/reset-password/",
   "/profile/",
+  "/photos/",
   "/protected/",
 ];
 
@@ -44,9 +45,11 @@ for (const route of routes) {
   });
 }
 
-test("signed-out visitors to protected pages are sent to the login page", async ({
-  page,
-}) => {
-  await page.goto("/protected/");
-  await expect(page).toHaveURL(/\/login\/?/);
-});
+for (const route of ["/protected/", "/photos/"]) {
+  test(`signed-out visitors to ${route} are sent to the login page`, async ({
+    page,
+  }) => {
+    await page.goto(route);
+    await expect(page).toHaveURL(/\/login\/?/);
+  });
+}
