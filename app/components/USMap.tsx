@@ -9,6 +9,7 @@ import { useMapState, type VisitedLocation } from "./MapStateContext";
 import { useAuth } from "@qsweber/auth-kit";
 import { useApiClient } from "../../lib/api/useApiClient";
 import type { Photo } from "../../lib/api/client";
+import { MAPBOX_TOKEN, reverseGeocode } from "../../lib/geocoding";
 
 function toPhotoLocation(photo: Photo): VisitedLocation | null {
   const lat = photo.latitude;
@@ -29,9 +30,6 @@ function toPhotoLocation(photo: Photo): VisitedLocation | null {
     dataUrl: photo.url,
   };
 }
-
-const MAPBOX_TOKEN =
-  "pk.eyJ1IjoicXN3ZWJlciIsImEiOiJjam5nZTZuazgwMTlkM2twYXpjYmpqeTBjIn0.viU-jQrjmOf40aONFwjQdQ";
 
 const ZoomOutButton = styled.button(() => ({
   padding: "12px 24px",
@@ -189,38 +187,6 @@ export function USMap() {
       });
   }, [isAuthenticated, apiClient, setVisitedLocations]);
 
-  const getStateFromCoordinates = useCallback(
-    async (lat: number, lng: number): Promise<string | null> => {
-      try {
-        const response = await fetch(
-          `https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?access_token=${MAPBOX_TOKEN}`,
-        );
-        const data = await response.json();
-
-        if (!data.features || data.features.length === 0) {
-          console.warn("No results from geocoding API");
-          return null;
-        }
-
-        // Find the region feature (state)
-        for (const feature of data.features) {
-          if (feature.id?.startsWith("region.")) {
-            const stateName = feature.text;
-            console.log(`Found state from geocoding API: ${stateName}`);
-            return stateName;
-          }
-        }
-
-        console.warn("No region found in geocoding results");
-        return null;
-      } catch (error) {
-        console.error("Error calling Mapbox Geocoding API:", error);
-        return null;
-      }
-    },
-    [],
-  );
-
   useEffect(() => {
     let isCancelled = false;
 
@@ -230,18 +196,19 @@ export function USMap() {
     }
 
     Promise.all(
-      visitedLocations.map(async (location) =>
-        getStateFromCoordinates(location.lat, location.lng),
+      visitedLocations.map((location) =>
+        reverseGeocode(location.lat, location.lng),
       ),
     )
-      .then((stateNames) => {
+      .then((results) => {
         if (isCancelled) return;
 
-        const nextVisitedStates = new Set(
-          stateNames.filter((stateName): stateName is string =>
-            Boolean(stateName),
-          ),
-        );
+        const nextVisitedStates = new Set<string>();
+        for (const result of results) {
+          if (result.status === "state") {
+            nextVisitedStates.add(result.state);
+          }
+        }
         setVisitedStates(nextVisitedStates);
       })
       .catch((error) => {
@@ -251,7 +218,7 @@ export function USMap() {
     return () => {
       isCancelled = true;
     };
-  }, [getStateFromCoordinates, setVisitedStates, visitedLocations]);
+  }, [setVisitedStates, visitedLocations]);
 
   const handleStateDoubleClick = useCallback((e: any) => {
     if (!e.features || e.features.length === 0 || !mapRef.current) return;
