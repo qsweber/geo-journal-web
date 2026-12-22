@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { useAuth } from "@qsweber/auth-kit";
+import { useAuth } from "../auth";
 import { ApiClient } from "./client";
 
 // The API is served on the site's own origin: CloudFront sends /api/* to it, and in local

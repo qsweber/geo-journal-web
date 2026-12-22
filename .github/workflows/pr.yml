@@ -20,5 +20,3 @@ jobs:
       stack: dev
       environment: dev
       run-deploy: true
-    secrets:
-      GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}

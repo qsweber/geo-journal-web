@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import styled from "@emotion/styled";
-import { useRequireAuth } from "@qsweber/auth-kit";
+import { useRequireAuth } from "../../../lib/auth";
 import { useApiClient } from "../../../lib/api/useApiClient";
 import type { Photo } from "../../../lib/api/client";
 import {

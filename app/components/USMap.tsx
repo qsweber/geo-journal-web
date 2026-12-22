@@ -6,7 +6,7 @@ import styled from "@emotion/styled";
 import "mapbox-gl/dist/mapbox-gl.css";
 import bbox from "@turf/bbox";
 import { useMapState, type VisitedLocation } from "./MapStateContext";
-import { useAuth } from "@qsweber/auth-kit";
+import { useAuth } from "../../lib/auth";
 import { useApiClient } from "../../lib/api/useApiClient";
 import type { Photo } from "../../lib/api/client";
 import { MAPBOX_TOKEN } from "../../lib/mapbox";

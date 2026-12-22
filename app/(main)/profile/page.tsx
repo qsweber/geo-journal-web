@@ -1,6 +1,6 @@
 "use client";
 
-import { ProfileForm } from "@qsweber/auth-kit";
+import { ProfileForm } from "../../../lib/auth";
 
 export default function ProfilePage() {
   return <ProfileForm />;

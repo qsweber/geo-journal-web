@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import styled from "@emotion/styled";
-import { useRequireAuth } from "@qsweber/auth-kit";
+import { useRequireAuth } from "../../../lib/auth";
 import { useApiClient } from "../../../lib/api/useApiClient";
 
 const Title = styled.h1(() => ({

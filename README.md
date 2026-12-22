@@ -8,8 +8,7 @@ Upload photos and see them on a map, by where they were taken.
 Prod: https://geojournal.quinnweber.com/ (dev: https://geojournal-dev.quinnweber.com/)
 
 Built with [Next.js](https://nextjs.org/) (App Router) as a fully static export, with Emotion for
-styling and [`@qsweber/auth-kit`](https://github.com/qsweber/auth-kit) (Amplify Auth, Cognito) for
-accounts, including passkey sign-in.
+styling and Amplify Auth (Cognito) for accounts, including passkey sign-in.
 
 ## Authentication
 
@@ -20,9 +19,8 @@ stage. The dev server and unit tests don't need it, and use the dev pool. If a p
 ever replaced, update its IDs there (geo-journal's `CognitoUserPoolId` and
 `CognitoUserPoolClientId` outputs).
 
-`@qsweber/auth-kit` is installed from GitHub Packages, so `npm install` needs a GitHub token with
-`read:packages` in `GH_PACKAGES_TOKEN` (see `.npmrc`). CI reads it from the `GH_PACKAGES_TOKEN`
-repository secret.
+The auth context, hooks and forms (login, signup, password reset, profile and passkeys) are in
+`lib/auth`, and `lib/auth-setup.ts` configures them with the stage's pool.
 
 ## API
 

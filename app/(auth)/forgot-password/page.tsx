@@ -1,6 +1,6 @@
 "use client";
 
-import { ForgotPasswordForm } from "@qsweber/auth-kit";
+import { ForgotPasswordForm } from "../../../lib/auth";
 
 export default function ForgotPasswordPage() {
   return <ForgotPasswordForm />;

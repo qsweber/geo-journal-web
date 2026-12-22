@@ -1,6 +1,6 @@
 "use client";
 
-import { ResetPasswordForm } from "@qsweber/auth-kit";
+import { ResetPasswordForm } from "../../../lib/auth";
 
 export default function ResetPasswordPage() {
   return <ResetPasswordForm />;
