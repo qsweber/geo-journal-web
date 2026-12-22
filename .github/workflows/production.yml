@@ -20,8 +20,6 @@ jobs:
       stack: prod
       environment: prod
       run-deploy: true
-    secrets:
-      GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
 
   release:
     runs-on: ubuntu-latest

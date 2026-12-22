@@ -16,9 +16,6 @@ on:
         type: boolean
         default: true
         description: "Whether to run deployment step"
-    secrets:
-      GH_PACKAGES_TOKEN:
-        required: true
 
 permissions:
   id-token: write # for AWS OIDC (aws-actions/configure-aws-credentials)
@@ -33,8 +30,6 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-        env:
-          GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
       - run: npm run test
       - run: npx prettier . --check
       - run: npx eslint . --ext .ts,.tsx
@@ -48,8 +43,6 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-        env:
-          GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
       - run: npm run build
         env:
           # Picks the stage's Cognito user pool (lib/cognito-config.ts).
@@ -69,8 +62,6 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-        env:
-          GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
       - run: npx playwright install --with-deps chromium
       - uses: actions/download-artifact@v8
         with:

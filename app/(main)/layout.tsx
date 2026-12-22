@@ -3,7 +3,7 @@
 import { ReactNode } from "react";
 import styled from "@emotion/styled";
 import { Sidebar } from "../components/Sidebar";
-import { AuthProvider } from "@qsweber/auth-kit";
+import { AuthProvider } from "../../lib/auth";
 import "../../lib/auth-setup";
 import { MapStateProvider } from "../components/MapStateContext";
 

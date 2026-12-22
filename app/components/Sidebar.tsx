@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import styled from "@emotion/styled";
-import { useAuth } from "@qsweber/auth-kit";
+import { useAuth } from "../../lib/auth";
 import { useMapState } from "./MapStateContext";
 
 const SidebarWrapper = styled.div(() => ({

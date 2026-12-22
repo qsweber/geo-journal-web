@@ -1,4 +1,4 @@
-import { configureAuth } from "@qsweber/auth-kit";
+import { configureAuth } from "./auth";
 import { cognitoConfig } from "./cognito-config";
 
 configureAuth({
